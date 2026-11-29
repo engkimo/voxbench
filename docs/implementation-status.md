@@ -46,6 +46,7 @@ stabilization issue #16 is separate from cascade contract issue #17.
 | Caller VAD, local playback, barge-in and queue-discard evidence | Committed | `telephony/audiosocket.py`; local write/disposal is not remote audible playout |
 | Asterisk AudioSocket and Gemini/OpenAI realtime adapters | Committed | `telephony/`, `realtime_providers/`; production timing/auth/TLS remain deployment work |
 | Automatic per-call AMI RTCP collection and matched-condition tags | Committed | `ff65ada` / PR #8; aggregate evidence, one active local test call for safe attribution |
+| Matched AudioSocket real-call comparison | Committed | PR #12; validates condition tags, configuration, duration, barge-in contrast and RTCP coverage. Desktop and mobile browser checks used synthetic observation fixtures. Two live provider calls remain unverified. |
 | Cross-session resource trend detector | Committed | `/runs/cross-session-trends`, `tests/test_cross_session_trends.py`; three or more ended runs on the same environment/server |
 | Postgres run persistence and leased/fenced async worker | Committed | repository, job queue, worker, migrations; multi-process deployment soak remains pending |
 | MinIO sink and bounded authenticated remote playback | Committed | storage/audio-session boundaries; remote audio cookie is not product-wide operator authentication |
