@@ -19,6 +19,8 @@
 
 Ask where outbound RTP stalled. VoxBench opens the relevant time window on the two-run timeline and cites the RTP send interval and event-loop delay behind the answer.
 
+https://github.com/user-attachments/assets/4cda0a6e-838c-434c-9309-cbb08ca03b8e
+
 The demo uses a synthetic trace and a local rule-based diagnostic agent. No model API key is required.
 
 To reproduce the video, start the [local stack](#one-command-diagnostic-demo) and seed the stalled run and its steady baseline. If the startup script prints different ports, use those URLs.
@@ -122,6 +124,8 @@ container, applies Alembic migrations, starts the API and Web UI, creates a
 three-second diagnostic run, and opens its deep link. The run contains four
 audible stage recordings plus an intentional RTP sequence gap and arrival stall,
 so the common-time-axis Incident workflow is immediately testable.
+
+See the [Ask VoxBench demo](#ask-voxbench-demo) for the outbound RTP comparison.
 
 If `8001` or `5173` is already occupied, the launcher chooses the next available
 loopback port and prints the exact URL. Press Ctrl+C to stop the API and Web UI.
