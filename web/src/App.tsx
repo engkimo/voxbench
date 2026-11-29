@@ -31,6 +31,7 @@ import WaveSurfer from 'wavesurfer.js'
 
 import { AgentDiagnosticPanel } from './AgentDiagnosticPanel'
 import { MediaTimingPanel, mediaTimingRuns } from './MediaTimingPanel'
+import { RealCallAgentPanel } from './RealCallAgentPanel'
 import type {
   CrossSessionTrend,
   EnvironmentProfile,
@@ -1020,6 +1021,20 @@ export function App() {
               primaryRunId={runId}
               runs={runsQuery.data ?? []}
             />
+            <details className="collapsiblePanel">
+              <summary>Matched real-call experiment</summary>
+              <RealCallAgentPanel
+                apiBase={apiBase}
+                compareRunId={compareRunId}
+                onUseRuns={(primary, compare) => {
+                  setDraftRunId(primary)
+                  setRunId(primary)
+                  setDraftCompareRunId(compare)
+                  setCompareRunId(compare)
+                }}
+                primaryRunId={runId}
+              />
+            </details>
             <details className="collapsiblePanel">
               <summary>Custom run configuration</summary>
               <AsyncRunPanel
