@@ -1,17 +1,14 @@
 # VoxBench implementation status
 
-Last audited: 2026-09-27. This inventory replaces dated pending lists as the entry
+Last audited: 2026-11-29. This inventory replaces dated pending lists as the entry
 point for current implementation status. A review branch candidate is not available
 on `main` until its pull request is merged.
 
 ## Baseline and status vocabulary
 
-The audited `main` baseline is `ae575b6` (`Detect click/pop discontinuities with
-bounded PCM evidence`). Cascade C1–C3A are committed as `eefae1a` on
-`agent/cascade-c1-c3` and published in
-[Draft PR #25](https://github.com/engkimo/voxbench/pull/25). Use
-`git rev-parse HEAD` and `git status --short` to identify the checkout; this
-document is an audit record, not a live Git query.
+The audit covers `f9bb447` (Ask VoxBench RTP timing guidance in [PR #27](https://github.com/engkimo/voxbench/pull/27))
+and Cascade C1–C3A in [PR #25](https://github.com/engkimo/voxbench/pull/25).
+Use `git rev-parse HEAD` and `git status --short` to identify the checkout.
 
 | Status | Meaning |
 | --- | --- |
@@ -28,18 +25,17 @@ current readiness assessment.
 
 The framework-independent realtime/cascade plan is tracked by
 [parent issue #15](https://github.com/engkimo/voxbench/issues/15) and the
-[issue dependency plan](cascade-issue-plan.md). C1, C2 and C3A are review
-branch candidates in Draft PR #25; other tasks remain planned. The UI/SSE
+[issue dependency plan](cascade-issue-plan.md). PR #25 delivers C1, C2 and C3A. The remaining cascade tasks are tracked separately. The UI/SSE
 stabilization issue #16 is separate from cascade contract issue #17.
 
 ## Current inventory
 
 | Area | Status | Evidence and remaining boundary |
 | --- | --- | --- |
-| Config/manifest schemas, overlays, resolved hashes, static validation | Committed | `schemas.py`, `registry/`; currently one `ai.provider/model`, v1 only |
-| V2 realtime/cascade config and versioned capabilities | Review branch candidate | `schemas_v2.py`, `registry/v2.py`, `registry/config_views.py`, `test_registry_v2.py`; role/format/ID/authority checks, manifest pins, same-mode overlays; [contract guide](cascade-config-v2.md) |
-| Framework-independent service event observation | Review branch candidate | `observability/service_events.py`, observer/HTTP batch extension and `test_service_observations.py`; v1/v2, persistence, causal aliases, privacy, idempotency/conflicts, bounded queues/run events; [HTTP contract](cascade-observation-api.md) |
-| Cascade causal grouping and latency analysis | Review branch candidate | `observability/cascade_analysis.py`, safe run component projections and `test_cascade_analysis.py`; explicit parent chains, endpoint evidence, critical path, clock/missing states and opt-in SLOs; [analysis contract](cascade-analysis.md) |
+| Config/manifest schemas, overlays, resolved hashes, static validation | Committed | `schemas.py`, `registry/`; v1 integrated realtime contract |
+| V2 realtime/cascade config and versioned capabilities | Committed | `schemas_v2.py`, `registry/v2.py`, `registry/config_views.py`, `test_registry_v2.py`; role/format/ID/authority checks, manifest pins, same-mode overlays; [contract guide](cascade-config-v2.md) |
+| Framework-independent service event observation | Committed | `observability/service_events.py`, observer/HTTP batch extension and `test_service_observations.py`; v1/v2, persistence, causal aliases, privacy, idempotency/conflicts, bounded queues/run events; [HTTP contract](cascade-observation-api.md) |
+| Cascade causal grouping and latency analysis | Committed | `observability/cascade_analysis.py`, safe run component projections and `test_cascade_analysis.py`; explicit parent chains, endpoint evidence, critical path, clock/missing states and opt-in SLOs; [analysis contract](cascade-analysis.md) |
 | Harness WAV taps and OTel spans | Committed | `engine_harness/`; the default `run_once` generates nominal artifacts, not a real provider conversation |
 | Signal invariants and synthetic full-reference scoring | Committed | `verification/`, `synthetic_caller/`; optional ViSQOL CLI, explicit blocked/unavailable states, aggregation/regression/calibration |
 | Common timeline and deterministic incidents | Committed | `run_api.py`, `tests/test_timeline_stage_diagnostics.py`; five primitives, clock uncertainty, explicit observation boundaries |
@@ -53,40 +49,16 @@ stabilization issue #16 is separate from cascade contract issue #17.
 | Cross-session resource trend detector | Committed | `/runs/cross-session-trends`, `tests/test_cross_session_trends.py`; three or more ended runs on the same environment/server |
 | Postgres run persistence and leased/fenced async worker | Committed | repository, job queue, worker, migrations; multi-process deployment soak remains pending |
 | MinIO sink and bounded authenticated remote playback | Committed | storage/audio-session boundaries; remote audio cookie is not product-wide operator authentication |
-| Typed UI-command resolver and Web dispatcher | Local candidate | Exact files below; nine command types, run/evidence target resolution and client idempotence |
-| Deterministic diagnostic sessions, finite SSE replay and result acknowledgement | Local candidate | Exact files below; process-local store, one selected incident/event, no external model |
+| Typed UI-command resolver and Web dispatcher | Committed | PR #27; selected-run incident, evidence, panel, and time-window guidance with client idempotence |
+| Deterministic diagnostic sessions, finite SSE replay and result acknowledgement | Committed | PR #27; process-local store, question-specific outbound timing guidance and incident/event fallback, no external model |
 | Session/event/result persistence, model orchestration, diagnostic jobs/cancel, guided sequence | Planned | `diagnostic-agent-design.md`; not completed by the local SSE slice |
 | Product-wide OIDC authentication, authorization, audit/retention | Planned | `diagnostic-agent-design.md`; required before production diagnostic integration |
-| Cascade recording maps, inspector, test projects, adapters and runtime | Planned | `cascade-design.md`; causal analysis is in Draft PR #25, while v2 audio chunks and execution remain explicitly unsupported. Next goal: matched direct/Pipecat fake Cascade projects for tuning and evaluation |
+| Cascade recording maps, inspector, test projects, adapters and runtime | Planned | `cascade-design.md`; v2 audio chunks and execution remain unsupported. Next goal: matched direct/Pipecat fake Cascade projects for tuning and evaluation |
 | Raw PCAP import, log/source snapshot connectors, second engine, scale profile | Planned | Designs/roadmap; not established by the RTP tap or second realtime provider |
 
-## Local UI/SSE candidate audit
+## Ask VoxBench on main
 
-The local candidate is self-contained only when all these implementation files
-are included. Four existing implementation files are modified:
-
-- `src/voxbench/control_plane/run_api.py`
-- `web/src/App.tsx`
-- `web/src/styles.css`
-- `web/src/types.ts`
-
-Eight required implementation/test files are currently untracked:
-
-- `src/voxbench/control_plane/ui_commands.py`
-- `src/voxbench/control_plane/diagnostic_sessions.py`
-- `tests/test_ui_commands.py`
-- `tests/test_diagnostic_sessions.py`
-- `web/src/AgentUiCommandPanel.tsx`
-- `web/src/AgentDiagnosticPanel.tsx`
-- `web/src/uiCommands.ts`
-- `web/src/diagnosticSessions.ts`
-
-Related documentation changes already exist in `MEMORY.md`, `README.md`, and
-`docs/diagnostic-agent-design.md`. They must accompany stabilization. Current
-tracked code imports untracked modules; copying only tracked changes would
-produce an incomplete application.
-
-Verified local endpoints:
+Verified endpoints:
 
 ```text
 POST /runs/{run_id}/ui-commands/resolve
@@ -96,68 +68,21 @@ GET  /diagnostic-sessions/{session_id}/events
 POST /diagnostic-sessions/{session_id}/ui-command-results
 ```
 
-The deterministic planner selects the highest-severity incident, then the
-earliest typed event, then an available panel. The submitted question is stored,
-but does not change that selection. Session creation finishes the investigation
-synchronously. SSE returns a finite snapshot of already-created events and
-supports ordinal replay via `Last-Event-ID`/`after`; it is not a long-running
-stream of newly arriving investigation events. The Web panel closes on
-`completed` or stream error. Server replay support does not establish automatic
-client reconnection. Acknowledgements are process-local and conflicting duplicate
-results return `409`.
+The local planner recognizes outbound RTP timing and audio-dropout requests.
+It cites both timing series for an overlap on the same clock and sends a scoped
+command to zoom and position the shared cursor. Other requests use the
+incident/event fallback. The stream replays already-created events and accepts
+ordinal resume parameters. Sessions and command acknowledgements live in
+process memory. Durable jobs, automatic Web reconnection, model orchestration
+and production authorization remain planned.
 
-The local store has no session TTL/capacity eviction. Session references and
-typed targets are validated, but product-wide operator authorization is absent.
-Comparison currently checks run existence, not a production authorizer's grant.
-This candidate cannot be described as a production diagnostic agent.
+The combined source tree passed 460 Python tests, with five opt-in Postgres
+cases skipped, and passed Ruff and the Web production build.
 
-## Verification recorded on 2026-09-18
-
-| Check | Result | Scope |
-| --- | --- | --- |
-| `.venv/bin/ruff check .` | Passed | Current local Python source |
-| `.venv/bin/pytest -q` | 330 passed, 4 skipped | Python 3.14.3; four opt-in Postgres tests skipped; one Starlette/httpx deprecation warning |
-| `npm --prefix web run build` | Passed | TypeScript and Vite production build |
-
-The same checks also passed in a temporary checkout assembled from
-`git archive ef7deec` plus exactly the twelve implementation/test files listed
-above: 330 passed / 4 skipped, Ruff passed, Web build passed. Python packages and
-Web dependencies were reused from the installed development environment; the
-application source came from that isolated checkout. Personal files and other
-untracked implementation files were not included. This establishes the candidate's
-source-file completeness, not a clean dependency install or published feature.
-
-This audit did not validate a browser interaction, actual STT/TTS/provider call,
-new Postgres connectivity, remote MinIO deployment, OIDC login, or published CI.
-Historical real-call evidence is not a substitute for those checks.
-
-## Separate UI/SSE stabilization plan
-
-1. Review the twelve implementation/test files as a separate existing change.
-   Keep the documentation-consistency/cascade design change independently
-   reviewable. Include every imported new module; exclude personal local files.
-2. Isolated source-file verification is complete for the audited candidate:
-   the exact twelve-file set passed Python checks and Web build on top of the
-   committed baseline. Before publication, repeat with the final reviewed file
-   set and freshly installed dependencies in the supported CI environment.
-3. Check the UI path in a browser: incident/event fallback, shared cursor,
-   scope rejection, duplicate command, playback/autoplay result, SSE replay and
-   acknowledgement. Use synthetic evidence.
-4. Record remaining runtime limits explicitly. Session capacity/TTL, Web races
-   and reconnection, authorization, and durable diagnostic work each need their
-   own acceptance criteria before production use.
-5. Commit the reviewed change as its own unit when implementation stabilization
-   is requested, then update this inventory with its commit and verification.
-   Draft PR #25 does not include or publish the UI/SSE candidate.
-
-Cascade contracts are implemented against the committed v1 contracts independently
-of that step. The local UI dispatcher is an optional integration candidate with a
-separate stabilization dependency, rather than an implicit released dependency.
-
-## C1 config/capability review branch candidate (2026-09-18)
+## C1 config/capability review branch verification (2026-09-18)
 
 Scope: [#17](https://github.com/engkimo/voxbench/issues/17), committed in `eefae1a`
-on [Draft PR #25](https://github.com/engkimo/voxbench/pull/25), pending merge.
+in [PR #25](https://github.com/engkimo/voxbench/pull/25).
 The issue remains open.
 [cascade-config-v2.md](cascade-config-v2.md) records the implemented contract.
 
@@ -202,10 +127,10 @@ output. C3A now derives causal timing; recording mapping, UI, framework/provider
 test projects/adapters and execution remain separate future slices. Validation does not establish live
 provider/model readiness or complete observation coverage.
 
-## C2 service-observation review branch candidate (2026-09-27)
+## C2 service-observation review branch verification (2026-09-27)
 
 Scope: [#18](https://github.com/engkimo/voxbench/issues/18), committed in `eefae1a`
-on [Draft PR #25](https://github.com/engkimo/voxbench/pull/25), pending merge.
+in [PR #25](https://github.com/engkimo/voxbench/pull/25).
 The issue remains open.
 [cascade-observation-api.md](cascade-observation-api.md) is the normative HTTP,
 privacy, identity and retry guide.
@@ -240,10 +165,10 @@ actual Pipecat/other-framework integration was performed. C2 normalizes observed
 metadata; C3A now derives service latency, while audio segment mapping, remote
 playout and provider readiness remain unestablished.
 
-## C3A causal-analysis review branch candidate (2026-09-27)
+## C3A causal-analysis review branch verification (2026-09-27)
 
 Scope: [#19](https://github.com/engkimo/voxbench/issues/19), committed in `eefae1a`
-on [Draft PR #25](https://github.com/engkimo/voxbench/pull/25), pending merge.
+in [PR #25](https://github.com/engkimo/voxbench/pull/25).
 The issue remains open.
 [cascade-analysis.md](cascade-analysis.md) records the measurement, clock,
 critical-path, coverage and SLO contract.

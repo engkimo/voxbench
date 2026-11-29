@@ -1,9 +1,8 @@
 # Versioned realtime and cascade configuration
 
-Implemented on [Draft PR #25](https://github.com/engkimo/voxbench/pull/25),
-pending review and merge, for [issue #17](https://github.com/engkimo/voxbench/issues/17).
+Implemented in [PR #25](https://github.com/engkimo/voxbench/pull/25) for [issue #17](https://github.com/engkimo/voxbench/issues/17).
 This slice validates and resolves configuration. Metadata-only service observation
-is part of the same review branch and described in
+is described in
 [cascade-observation-api.md](cascade-observation-api.md). V2 recording ingestion,
 inspector support and test-call execution remain future slices. `/runs` and
 `/runs/async` reject v2 before creating a run; `/runs/observed` accepts it for

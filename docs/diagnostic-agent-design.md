@@ -2,7 +2,7 @@
 
 > Durable decisions and implementation order are summarized in [`MEMORY.md`](../MEMORY.md).
 >
-> 2026-09-18監査：現在の状態は [implementation status](implementation-status.md) を参照。本書はproduction診断の設計で、§8.1のUI/SSEは未コミットlocal candidate。永続化・LLM・認可が実装済みであることを意味しない。
+> 現在の実装は [implementation status](implementation-status.md) を参照。`main` の Ask VoxBench は決定論的な根拠選択、SSE、画面誘導に対応する。§8.1は2026-09-18時点のローカル検証記録。
 
 ## 1. 結論
 

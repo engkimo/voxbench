@@ -22,19 +22,12 @@ verification, and a common-time-axis inspector. Architecture contracts are in
 `DESIGN.md`; current implementation status is in
 [the status inventory](docs/implementation-status.md).
 
-The inventory distinguishes committed features, verified local candidates,
-planned features, and deployment validation. The typed agent UI-command and
-local diagnostic SSE sections below describe an **uncommitted local candidate**,
-not functionality available in the audited `ae575b6` checkout. Dated progress
-and memory entries are historical snapshots.
-
 Independent STT → LLM → TTS configuration, metadata-only service observation,
-and deterministic causal latency analysis are committed on
-[review branch PR #25](https://github.com/engkimo/voxbench/pull/25) for issues
-#17–#19. They are not yet merged into `main`; the contracts are documented in the
+and deterministic causal latency analysis are available in observation-only runs
+([PR #25](https://github.com/engkimo/voxbench/pull/25)). See the
 [v2 guide](docs/cascade-config-v2.md), [observation API](docs/cascade-observation-api.md),
-and [analysis guide](docs/cascade-analysis.md). Recording maps, inspection,
-adapters and execution remain planned; v2 execution APIs explicitly reject them.
+and [analysis guide](docs/cascade-analysis.md). Recording maps, the cascade
+inspector, general adapters, and test-call execution remain planned.
 
 Pipecat is optional: the observation library/HTTP ingest and built-in direct
 realtime bridge do not require it. The cascade target includes Pipecat, other
@@ -639,42 +632,6 @@ Open `http://127.0.0.1:5173/`. The Web UI can inspect a run timeline, compare tw
 runs, play stage recordings, watch live run status, and start an async run from an
 example payload.
 
-### Test typed agent UI commands (local candidate)
-
-This section requires the complete local UI/SSE candidate file set listed in
-[the status inventory](docs/implementation-status.md#local-uisse-candidate-audit).
-It does not work from the audited committed baseline alone.
-
-After selecting a run, use **Ask VoxBench** in the right rail:
-
-1. Select **Investigate & guide UI**.
-2. The local deterministic agent creates a diagnostic session, cites the
-   strongest typed incident or event, and delivers a validated `ui_command` over
-   SSE.
-3. Confirm that the incident/evidence and shared cursor move without pasting or
-   executing JSON in the browser.
-4. Confirm that the execution result changes to **Acknowledged by Control
-   Plane**.
-
-This adapter does not call an external model. It provides a deterministic
-end-to-end path for diagnostic session creation, replayable SSE events, direct UI
-guidance, and client acknowledgement. The submitted question does not change
-the deterministic incident selection. SSE replays already-created events;
-durable sessions, continuous investigation, automatic client reconnection,
-session capacity/TTL, model orchestration, guided sequences and operator
-authorization are pending. Open **Manual agent command bridge** to
-exercise individual command types or rejection behavior. Select **Load current
-example**, edit the scoped JSON, and then select **Validate & execute**. An
-unknown or URL-like `evidence_ref` must be rejected without moving the UI.
-
-The browser never executes an untrusted proposal directly. It first posts the
-proposal to `POST /runs/{run_id}/ui-commands/resolve`; the Control Plane resolves
-run, incident, evidence, stage, artifact, and time targets from the persisted
-timeline. Supported operations are `select_run`, `select_incident`,
-`focus_evidence`, `set_time_window`, `open_panel`, `play_recording`,
-`pause_recording`, `show_comparison`, and `apply_view_filter`. Arbitrary URLs,
-selectors, JavaScript, form input, and API calls are not part of this contract.
-
 For the shortest product walkthrough, use **Diagnose a call in 3 seconds** at
 the top of the page:
 
@@ -700,6 +657,13 @@ series, audio artifacts, and derived incidents. Selecting an incident moves the
 shared cursor and opens its observed/expected evidence; selecting a stage audio
 artifact lets playback and the ruler follow the same cursor. Missing conversation
 telemetry is shown as `not observed`, never as healthy.
+
+With a run selected, use **Ask VoxBench** to open the strongest incident or
+the earliest available event in Call inspector. Each answer comes from a local
+deterministic planner. The Control Plane validates the proposed view against the
+selected run, sends the command over server-sent events, and records the
+browser's acknowledgement. Sessions and acknowledgements live in process memory
+and last until the Control Plane restarts.
 
 Run selections are deep-linkable without browser storage:
 
@@ -731,6 +695,23 @@ Packet-level integrations can now call `rtp_packet_from_datagram(...)` and
 persists a safe stream alias, direction, sequence number, RTP timestamp, payload
 type, marker, clock rate, and arrival time. Media payload and SSRC are not retained.
 Normal packet markers stay out of the inspector to avoid timeline noise.
+
+For outgoing RTP streams, the timeline also projects the observed wall-clock
+interval between consecutive packets as `rtp_send_interval_ms`. Call inspector
+plots that series with `loop_lag` on the same millisecond axis, supports the
+existing two-run comparison and shared cursor, and can expand the longest
+candidate where a long send interval overlaps an event-loop delay. Overlap is
+calculated only when both series use the same clock domain. The send interval is
+not reduced by RTP media-time advance; the existing receive-side arrival-stall
+rule continues to compare arrival time with RTP media time independently.
+
+Ask VoxBench a question such as “Where did outbound RTP sending stall?” to
+inspect this evidence. When a send gap and an event-loop delay overlap on the
+same clock, the answer cites both series, the two intervals and their overlap.
+Call inspector opens a padded window around the candidate and places the shared
+cursor at its start. When the observations do not establish a qualifying
+overlap, the answer says so. The evidence describes server-side timing. Remote
+audibility requires a separate observation at the receiver.
 
 Sequence deltas account for 16-bit wrap. A forward delta greater than one and
 less than 32768 produces a high-confidence `RTP sequence gap observed` incident
