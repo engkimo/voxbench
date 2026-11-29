@@ -17,8 +17,24 @@
   
 </div>
 
-VoxBench is an early OSS implementation of the schema and registry foundation
-described in `DESIGN.md`.
+VoxBench is a pre-1.0 OSS implementation of AI voice-call observation,
+verification, and a common-time-axis inspector. Architecture contracts are in
+`DESIGN.md`; current implementation status is in
+[the status inventory](docs/implementation-status.md).
+
+Independent STT → LLM → TTS configuration, metadata-only service observation,
+and deterministic causal latency analysis are available in observation-only runs
+([PR #25](https://github.com/engkimo/voxbench/pull/25)). See the
+[v2 guide](docs/cascade-config-v2.md), [observation API](docs/cascade-observation-api.md),
+and [analysis guide](docs/cascade-analysis.md). Recording maps, the cascade
+inspector, general adapters, and test-call execution remain planned.
+
+Pipecat is optional: the observation library/HTTP ingest and built-in direct
+realtime bridge do not require it. The cascade target includes Pipecat, other
+frameworks, and applications connecting STT/LLM/TTS services directly. Dedicated
+framework adapters and cascade execution remain planned, not currently tested
+compatibility with every middleware. The next goal is matched fake Cascade test
+projects with and without Pipecat, using the same observation and analysis contract.
 
 Implemented so far:
 
@@ -678,9 +694,10 @@ steps are additionally persisted as safe correlated events: provider speech or
 interrupt notification, interrupt path, truncation position, playback queue clear,
 and completion. Selecting the derived incident shows that evidence chain on the
 shared cursor. Discarded queue duration is not presented as audible tail because
-the remote listener's actual playout is not yet observed. Packet capture,
-sample-accurate cross-clock alignment, and typed caller/assistant speech intervals
-remain future work.
+the remote listener's actual playout is not yet observed. Raw PCAP import
+and sample-accurate cross-clock alignment remain future work. Provider-VAD caller
+speech and local assistant playback intervals are implemented, as described below;
+they do not establish remote audible playout.
 
 Directional RTP observations also produce transport evidence when loss reaches
 1%, jitter reaches 30 ms, or MOS falls to 3.5 or below. Consecutive degraded
