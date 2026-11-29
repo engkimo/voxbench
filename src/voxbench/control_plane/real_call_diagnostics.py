@@ -166,7 +166,6 @@ def analyze_real_call_experiment(
             f"Compare {compare_snapshot.barge_in_count} barge-in incident(s)",
         ),
     ]
-    findings = _findings(primary_snapshot, compare_snapshot)
     required = {
         "different-runs",
         "primary-role",
@@ -174,6 +173,7 @@ def analyze_real_call_experiment(
         "observed-calls",
         "duration",
         "provider",
+        "config",
         "rtcp",
         "baseline-clear",
         "compare-barge-in",
@@ -208,7 +208,7 @@ def analyze_real_call_experiment(
         primary=primary_snapshot,
         compare=compare_snapshot,
         criteria=criteria,
-        findings=findings,
+        findings=_findings(primary_snapshot, compare_snapshot, controlled=ready),
         next_actions=next_actions,
     )
 
@@ -229,7 +229,8 @@ def _snapshot(run: Any) -> RunExperimentSnapshot:
             [max(0.0, (run.ended_at - run.started_at).total_seconds() * 1000)]
             if run.ended_at
             else [0.0]
-        )
+        ),
+        default=0.0,
     )
     return RunExperimentSnapshot(
         run_id=run.run_id,
@@ -255,7 +256,7 @@ def _criterion(key: str, label: str, passed: bool, detail: str) -> ExperimentCri
 
 
 def _findings(
-    primary: RunExperimentSnapshot, compare: RunExperimentSnapshot
+    primary: RunExperimentSnapshot, compare: RunExperimentSnapshot, *, controlled: bool
 ) -> list[ExperimentFinding]:
     findings = [
         ExperimentFinding(
@@ -279,7 +280,7 @@ def _findings(
             run_role="both",
         ),
     ]
-    if compare.barge_in_count > 0 and primary.barge_in_count == 0:
+    if controlled:
         findings.append(
             ExperimentFinding(
                 classification="derived",

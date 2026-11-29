@@ -58,9 +58,35 @@ def test_controlled_real_call_experiment_is_ready() -> None:
 
     assert result.status == "ready"
     assert all(
-        criterion.status == "pass" for criterion in result.criteria if criterion.key != "config"
+        criterion.status == "pass" for criterion in result.criteria
     )
     assert any(finding.title == "Controlled interruption reproduced" for finding in result.findings)
+
+
+def test_different_config_cannot_establish_controlled_interruption() -> None:
+    baseline = FakeRun(run_id="baseline", condition="no-interruption", barge_in_count=0)
+    interrupted = FakeRun(
+        run_id="interrupted",
+        condition="intentional-barge-in",
+        barge_in_count=1,
+        config_hash="changed-config",
+    )
+
+    result = analyze_real_call_experiment(baseline, interrupted)
+
+    assert result.status == "inconclusive"
+    assert any(item.key == "config" and item.status == "fail" for item in result.criteria)
+    assert not any(item.title == "Controlled interruption reproduced" for item in result.findings)
+
+
+def test_active_run_without_recordings_has_no_observed_duration() -> None:
+    baseline = FakeRun(run_id="baseline", condition="no-interruption", barge_in_count=0)
+    baseline.ended_at = None
+    baseline._timeline.lanes.recordings = []
+
+    result = analyze_real_call_experiment(baseline, None)
+
+    assert result.primary.duration_ms == 0
 
 
 def test_missing_compare_returns_one_next_step() -> None:

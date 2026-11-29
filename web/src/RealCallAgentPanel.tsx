@@ -55,7 +55,6 @@ export function RealCallAgentPanel({ apiBase, compareRunId, onUseRuns, primaryRu
       <div className="agentHeading">
         <span className="agentMark"><Bot size={18} /></span>
         <div>
-          <span className="eyebrow">Ask VoxBench</span>
           <h2>Reproduce a real-call issue</h2>
         </div>
       </div>
