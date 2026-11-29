@@ -13,9 +13,21 @@
   [![GitHub contributors](https://img.shields.io/github/contributors/engkimo/voxbench?logo=github)](https://github.com/engkimo/voxbench/graphs/contributors)
   [![Contributions welcome](https://img.shields.io/badge/Contributions-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-  https://github.com/user-attachments/assets/6d952cfb-891c-4b50-8cc3-6ebb1bf07de0
-  
 </div>
+
+## Ask VoxBench demo
+
+Ask where outbound RTP stalled. VoxBench opens the relevant time window on the two-run timeline and cites the RTP send interval and event-loop delay behind the answer.
+
+The demo uses a synthetic trace and a local rule-based diagnostic agent. No model API key is required.
+
+To reproduce the video, start the [local stack](#one-command-diagnostic-demo) and seed the stalled run and its steady baseline. If the startup script prints different ports, use those URLs.
+
+```bash
+python scripts/seed-rtp-timing-demo.py --api http://127.0.0.1:8001 --web http://127.0.0.1:5173
+```
+
+Open the printed link, ask **Where did outbound RTP sending stall?**, and select **Investigate & guide UI**. The shared cursor jumps to **8.100 s**. Expand **Observed evidence** to see the two timing series and their **360 ms** of server-side overlap.
 
 VoxBench is a pre-1.0 OSS implementation of AI voice-call observation,
 verification, and a common-time-axis inspector. Architecture contracts are in
