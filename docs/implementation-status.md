@@ -4,6 +4,20 @@ Last audited on 2026-12-28. This inventory replaces dated pending lists as the e
 point for current implementation status. A review branch candidate is not available
 on `main` until its pull request is merged.
 
+## Standalone browser comparison (2026-12-28)
+
+Based on [PR #29](https://github.com/engkimo/voxbench/pull/29)
+at `b965299`. The [single-file viewer](browser-demo.md) embeds two synthetic
+traces from the outbound RTP seeder. It shares the inspector's interval and
+overlap rules. It supports one preset question, a shared cursor, inspection
+of both signal windows and an English/Japanese switch. It does not load live
+runs, contact the control plane or run a model.
+
+Local browser checks exercised the 8.100 s focus, 360 ms overlap, navigation
+between signals and plot, and keyboard controls. The Pages job publishes
+the tested HTML after both CI jobs succeed on pushes to the upstream main
+branch. First-time visitor feedback is pending.
+
 ## In-memory RTP comparison launcher (2026-12-28)
 
 Based on `b6c7c51`. After development setup, `./scripts/dev-demo --rtp` seeds

@@ -42,3 +42,38 @@ jobs:
         run: npm --prefix web ci
       - name: Build
         run: npm --prefix web run build
+      - name: Build standalone RTP demo
+        env:
+          VITE_DEMO_TEST_MARKER: do-not-embed-build-env-6872
+        run: npm --prefix web run build:demo
+      - name: Test RTP demo
+        run: node --experimental-strip-types --test web/tests/demo.test.mjs
+      - name: Stage the single-file demo
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'engkimo/voxbench'
+        run: |
+          mkdir -p "$RUNNER_TEMP/site"
+          cp web/dist/demo/index.html "$RUNNER_TEMP/site/index.html"
+      - name: Upload the tested demo
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'engkimo/voxbench'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    name: Publish browser demo
+    needs: [python, web]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'engkimo/voxbench'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
