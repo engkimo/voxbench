@@ -3779,7 +3779,11 @@ def _typed_timeline_incidents(
             "played_audio_end_ms",
         )
         interrupt_path = str(completed.attributes.get("interrupt_path", "unobserved"))
-        summary = "Playback queue cleared"
+        summary = (
+            "Playback queue cleared"
+            if cleared is not completed
+            else "Barge-in completion recorded without a queue-clear event"
+        )
         if discarded_ms is not None:
             summary += f"; {discarded_ms:g} ms queued audio discarded"
         if discarded_signal_ms is not None:
@@ -3817,6 +3821,7 @@ def _typed_timeline_incidents(
                 direction="caller_to_assistant",
                 observed={
                     "handling_duration_ms": end_ms - start_ms,
+                    "interruption_evidence": _interruption_evidence(events, run.started_at),
                     "interrupt_path": interrupt_path,
                     "played_audio_end_ms": played_audio_end_ms,
                     "dropped_frames": dropped_frames,
@@ -3923,6 +3928,49 @@ def _rtp_window_alias(
     window: list[_RtpQualityEvidence],
 ) -> str:
     return f"rtp-degradation:{window[0].direction or 'unknown'}:{window_index}"
+
+
+def _interruption_evidence(
+    events: list[TimelineEventArtifact], started_at: datetime
+) -> dict[str, Any] | None:
+    # Pre-roll audio belongs to the incident, but is not the interruption time.
+    controls = [
+        event
+        for event in events
+        if event.name
+        in {
+            "provider_interrupted",
+            "provider_auto_interrupt_confirmed",
+            "provider_interrupt_requested",
+        }
+    ]
+    clears = [event for event in events if event.name == "playback_queue_cleared"]
+    completions = [event for event in events if event.name == "barge_in_completed"]
+    if not (len(controls) == len(clears) == len(completions) == 1):
+        return None
+    control, clear, completion = controls[0], clears[0], completions[0]
+    chain = (control, clear, completion)
+    # Speech detection may issue an interrupt even on the caller's opening turn.
+    # A missing playback measurement is distinct from an explicitly empty queue.
+    if (
+        control.name != "provider_interrupted"
+        and _numeric_attribute(clear.attributes, "written_audio_ms_before_control") == 0
+        and _numeric_attribute(clear.attributes, "discarded_total_audio_ms") == 0
+    ):
+        return None
+    if (
+        any(event.clock_domain != "control_plane_wall" for event in chain)
+        or any(event.source != control.source for event in chain)
+        or not started_at <= control.ts <= clear.ts <= completion.ts
+    ):
+        return None
+    return {
+        "control": control.name,
+        "control_ms": _relative_seconds(control.ts, started_at) * 1000,
+        "clock_domain": control.clock_domain,
+        "alignment_uncertainty_ms": control.alignment_uncertainty_ms,
+        "evidence_refs": [event.event_id for event in chain],
+    }
 
 
 def _correlated_barge_in_events(
