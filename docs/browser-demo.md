@@ -8,6 +8,8 @@ No application server, sign-in, microphone, model key or customer data is used.
 
 ## Try it
 
+[Open the interactive demo](https://engkimo.github.io/voxbench/) in English or Japanese.
+
 1. Compare the teal sends in A with the steady cadence in B. Toggle **Full call**
    and **Close-up** to see the 13-second trace or the interval around the gap.
 2. Choose **Investigate** for the preset question *Where did outbound RTP sending
@@ -42,8 +44,8 @@ Visit [the local preview](http://127.0.0.1:4186/). The regular Web build
 replaces `web/dist`, so build the standalone file last when building both.
 The standalone build does not deploy anything. On pushes to
 `engkimo/voxbench` main, CI stages only the tested demo HTML for GitHub
-Pages. The deploy job waits for both the Python and Web checks to pass. The two GitHub links are
-ordinary outbound navigation, activated only when selected.
+Pages. The deploy job waits for both the Python and Web checks to pass.
+The two GitHub links open only when selected.
 
 ## Verify the result
 
