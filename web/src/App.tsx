@@ -3220,6 +3220,8 @@ function runProvenance(environment: RunEnvironmentMetadata): RunProvenance {
   const tags = new Set(environment.tags.map((tag) => tag.toLowerCase()))
   if (
     environment.started_from === 'live-demo-simulated-bridge' ||
+    environment.started_from === 'rtp-timing-fixture' ||
+    tags.has('synthetic') ||
     tags.has('simulated-audio')
   ) {
     return { label: 'Synthetic demo', tone: 'synthetic' }

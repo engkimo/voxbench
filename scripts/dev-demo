@@ -2,6 +2,12 @@
 
 set -euo pipefail
 
+if [[ $# -gt 1 || ( $# -eq 1 && "$1" != --rtp ) ]]; then
+  echo "Usage: ./scripts/dev-demo [--rtp]" >&2
+  exit 2
+fi
+DEMO_MODE="${1:-}"
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PG_CONTAINER="${VOXBENCH_DEV_POSTGRES_CONTAINER:-voxbench-postgres-dev}"
 PG_VOLUME="${VOXBENCH_DEV_POSTGRES_VOLUME:-voxbench-postgres-dev-data}"
@@ -55,21 +61,24 @@ wait_for_url() {
 }
 
 next_available_port() {
-  local port="$1"
-  while ! python - "$port" <<'PY'
+  python - "$1" <<'PY'
 import socket
 import sys
 
-with socket.socket() as probe:
-    try:
-        probe.bind(("127.0.0.1", int(sys.argv[1])))
-    except OSError:
-        raise SystemExit(1)
+preferred = sys.argv[1]
+if not preferred.isdecimal() or not 1 <= int(preferred) <= 65535:
+    raise SystemExit("Expected a port number from 1 to 65535.")
+for port in range(int(preferred), 65536):
+    with socket.socket() as probe:
+        try:
+            probe.bind(("127.0.0.1", port))
+        except OSError:
+            continue
+        print(port)
+        break
+else:
+    raise SystemExit("No available loopback port at or above the requested port.")
 PY
-  do
-    port=$((port + 1))
-  done
-  printf '%s' "$port"
 }
 
 trap cleanup EXIT
@@ -77,14 +86,6 @@ trap 'exit 130' INT TERM
 
 cd "$ROOT"
 
-if command -v docker >/dev/null; then
-  DOCKER="$(command -v docker)"
-elif [[ -x /Applications/Docker.app/Contents/Resources/bin/docker ]]; then
-  DOCKER="/Applications/Docker.app/Contents/Resources/bin/docker"
-else
-  echo "Docker is required. Install/start Docker Desktop, then rerun ./scripts/dev-demo." >&2
-  exit 1
-fi
 command -v curl >/dev/null || {
   echo "curl is required to run the local demo." >&2
   exit 1
@@ -93,61 +94,78 @@ command -v npm >/dev/null || {
   echo "npm is required to run the Web UI." >&2
   exit 1
 }
-python -c "import alembic, psycopg, uvicorn" 2>/dev/null || {
-  echo 'Activate .venv and run: python -m pip install -e ".[dev,postgres]"' >&2
-  exit 1
-}
-"$DOCKER" info >/dev/null 2>&1 || {
-  echo "Docker is installed but the daemon is not running." >&2
-  exit 1
-}
 
-API_PORT="$(next_available_port "$API_PORT")"
-WEB_PORT="$(next_available_port "$WEB_PORT")"
-
-if "$DOCKER" container inspect "$PG_CONTAINER" >/dev/null 2>&1; then
-  if ! "$DOCKER" port "$PG_CONTAINER" 5432/tcp | grep -Eq ":${PG_PORT}$"; then
-    echo "$PG_CONTAINER exists but does not expose PostgreSQL on port $PG_PORT." >&2
-    echo "Remove or rename that development container, or set VOXBENCH_DEV_POSTGRES_CONTAINER." >&2
+if [[ "$DEMO_MODE" == --rtp ]]; then
+  python -c "import uvicorn, voxbench" 2>/dev/null || {
+    echo 'Activate .venv and run: python -m pip install -e ".[dev]"' >&2
+    exit 1
+  }
+  export VOXBENCH_RUN_REPOSITORY=memory
+  export VOXBENCH_RECORDING_SINK=local
+  export VOXBENCH_REMOTE_AUDIO_PROXY=false
+  export VOXBENCH_WEB_AUDIO_SESSION=false
+else
+  if command -v docker >/dev/null; then
+    DOCKER="$(command -v docker)"
+  elif [[ -x /Applications/Docker.app/Contents/Resources/bin/docker ]]; then
+    DOCKER="/Applications/Docker.app/Contents/Resources/bin/docker"
+  else
+    echo "Docker is required. Install/start Docker Desktop, then rerun ./scripts/dev-demo." >&2
     exit 1
   fi
-  "$DOCKER" start "$PG_CONTAINER" >/dev/null
-else
-  "$DOCKER" volume create "$PG_VOLUME" >/dev/null
-  "$DOCKER" run --detach \
-    --name "$PG_CONTAINER" \
-    --env POSTGRES_DB=voxbench \
-    --env POSTGRES_USER=voxbench \
-    --env "POSTGRES_PASSWORD=$PG_PASSWORD" \
-    --health-cmd "pg_isready -U voxbench -d voxbench" \
-    --health-interval 1s \
-    --health-timeout 3s \
-    --health-retries 30 \
-    --publish "127.0.0.1:${PG_PORT}:5432" \
-    --volume "${PG_VOLUME}:/var/lib/postgresql/data" \
-    postgres:16-alpine >/dev/null
-fi
+  python -c "import alembic, psycopg, uvicorn" 2>/dev/null || {
+    echo 'Activate .venv and run: python -m pip install -e ".[dev,postgres]"' >&2
+    exit 1
+  }
+  "$DOCKER" info >/dev/null 2>&1 || {
+    echo "Docker is installed but the daemon is not running." >&2
+    exit 1
+  }
 
-for _ in $(seq 1 60); do
-  if "$DOCKER" exec "$PG_CONTAINER" pg_isready -U voxbench -d voxbench >/dev/null 2>&1; then
-    break
+  if "$DOCKER" container inspect "$PG_CONTAINER" >/dev/null 2>&1; then
+    if ! "$DOCKER" port "$PG_CONTAINER" 5432/tcp | grep -Eq ":${PG_PORT}$"; then
+      echo "$PG_CONTAINER exists but does not expose PostgreSQL on port $PG_PORT." >&2
+      echo "Remove or rename that development container, or set VOXBENCH_DEV_POSTGRES_CONTAINER." >&2
+      exit 1
+    fi
+    "$DOCKER" start "$PG_CONTAINER" >/dev/null
+  else
+    "$DOCKER" volume create "$PG_VOLUME" >/dev/null
+    "$DOCKER" run --detach \
+      --name "$PG_CONTAINER" \
+      --env POSTGRES_DB=voxbench \
+      --env POSTGRES_USER=voxbench \
+      --env "POSTGRES_PASSWORD=$PG_PASSWORD" \
+      --health-cmd "pg_isready -U voxbench -d voxbench" \
+      --health-interval 1s \
+      --health-timeout 3s \
+      --health-retries 30 \
+      --publish "127.0.0.1:${PG_PORT}:5432" \
+      --volume "${PG_VOLUME}:/var/lib/postgresql/data" \
+      postgres:16-alpine >/dev/null
   fi
-  sleep 0.5
-done
-"$DOCKER" exec "$PG_CONTAINER" pg_isready -U voxbench -d voxbench >/dev/null 2>&1 || {
-  echo "Postgres did not become ready. Inspect it with: docker logs $PG_CONTAINER" >&2
-  exit 1
-}
 
-export VOXBENCH_RUN_REPOSITORY=postgres
-export VOXBENCH_DATABASE_URL="postgresql+psycopg://voxbench:${PG_PASSWORD}@127.0.0.1:${PG_PORT}/voxbench"
-export VOXBENCH_POSTGRES_PROBE=true
-export VOXBENCH_POSTGRES_PROBE_TIMEOUT_MS=2000
-export VOXBENCH_POSTGRES_STATEMENT_TIMEOUT_MS=1500
+  for _ in $(seq 1 60); do
+    if "$DOCKER" exec "$PG_CONTAINER" pg_isready -U voxbench -d voxbench >/dev/null 2>&1; then
+      break
+    fi
+    sleep 0.5
+  done
+  "$DOCKER" exec "$PG_CONTAINER" pg_isready -U voxbench -d voxbench >/dev/null 2>&1 || {
+    echo "Postgres did not become ready. Inspect it with: docker logs $PG_CONTAINER" >&2
+    exit 1
+  }
 
-alembic upgrade head >"$RUNTIME_DIR/migration.log" 2>&1 || {
-  fail_with_log "Database migration failed." "$RUNTIME_DIR/migration.log"
-}
+  export VOXBENCH_RUN_REPOSITORY=postgres
+  export VOXBENCH_DATABASE_URL="postgresql+psycopg://voxbench:${PG_PASSWORD}@127.0.0.1:${PG_PORT}/voxbench"
+  export VOXBENCH_POSTGRES_PROBE=true
+  export VOXBENCH_POSTGRES_PROBE_TIMEOUT_MS=2000
+  export VOXBENCH_POSTGRES_STATEMENT_TIMEOUT_MS=1500
+
+  alembic upgrade head >"$RUNTIME_DIR/migration.log" 2>&1 || {
+    fail_with_log "Database migration failed." "$RUNTIME_DIR/migration.log"
+  }
+fi
 
 if [[ ! -d web/node_modules ]]; then
   npm --prefix web install >"$RUNTIME_DIR/npm-install.log" 2>&1 || {
@@ -155,6 +173,7 @@ if [[ ! -d web/node_modules ]]; then
   }
 fi
 
+API_PORT="$(next_available_port "$API_PORT")"
 uvicorn voxbench.control_plane.app:app \
   --host 127.0.0.1 \
   --port "$API_PORT" >"$RUNTIME_DIR/api.log" 2>&1 &
@@ -165,8 +184,17 @@ wait_for_url \
   "$RUNTIME_DIR/api.log" \
   "VoxBench API"
 
-VOXBENCH_API_TARGET="http://127.0.0.1:${API_PORT}" \
+WEB_PORT="$(next_available_port "$WEB_PORT")"
+export VOXBENCH_API_TARGET="http://127.0.0.1:${API_PORT}"
+if [[ "$DEMO_MODE" == --rtp ]]; then
+  # Track the server itself so cleanup also works when seeding fails.
+  (
+    cd web
+    exec ./node_modules/.bin/vite --host 127.0.0.1 --port "$WEB_PORT" --strictPort
+  ) >"$RUNTIME_DIR/web.log" 2>&1 &
+else
   npm --prefix web run dev -- --port "$WEB_PORT" >"$RUNTIME_DIR/web.log" 2>&1 &
+fi
 WEB_PID="$!"
 wait_for_url \
   "http://127.0.0.1:${WEB_PORT}/" \
@@ -174,29 +202,42 @@ wait_for_url \
   "$RUNTIME_DIR/web.log" \
   "VoxBench Web"
 
-DEMO_RESPONSE="$(
-  curl --fail --silent --show-error \
-    --request POST \
-    "http://127.0.0.1:${API_PORT}/runs/live-demo/simulated" \
-    --header "content-type: application/json" \
-    --data '{"provider":"gemini-live","scenario":"rtp-gap","dry_run":true,"duration_ms":3000,"input_rms":1200,"target_rms":1600,"max_gain":4,"noise_floor":150}'
-)"
-RUN_ID="$(
-  printf '%s' "$DEMO_RESPONSE" \
-    | python -c 'import json, sys; print(json.load(sys.stdin)["run_id"])'
-)"
-DEMO_URL="http://127.0.0.1:${WEB_PORT}/?run_id=${RUN_ID}"
+if [[ "$DEMO_MODE" == --rtp ]]; then
+  DEMO_URL="$(python scripts/seed-rtp-timing-demo.py \
+    --api "$VOXBENCH_API_TARGET" --web "http://127.0.0.1:${WEB_PORT}")"
+else
+  DEMO_RESPONSE="$(
+    curl --fail --silent --show-error \
+      --request POST \
+      "http://127.0.0.1:${API_PORT}/runs/live-demo/simulated" \
+      --header "content-type: application/json" \
+      --data '{"provider":"gemini-live","scenario":"rtp-gap","dry_run":true,"duration_ms":3000,"input_rms":1200,"target_rms":1600,"max_gain":4,"noise_floor":150}'
+  )"
+  RUN_ID="$(
+    printf '%s' "$DEMO_RESPONSE" \
+      | python -c 'import json, sys; print(json.load(sys.stdin)["run_id"])'
+  )"
+  DEMO_URL="http://127.0.0.1:${WEB_PORT}/?run_id=${RUN_ID}"
+fi
 
 echo
 echo "VoxBench diagnostic demo is ready."
 echo "Open: $DEMO_URL"
 echo "API: http://127.0.0.1:$API_PORT"
-echo "Postgres: $PG_CONTAINER on 127.0.0.1:$PG_PORT"
 echo "Runtime logs: $RUNTIME_DIR"
-echo
-echo "The selected run contains audible stage recordings plus an intentional"
-echo "RTP sequence gap and arrival stall. Select an Incident to move the common cursor."
-echo "Press Ctrl+C to stop API/Web; the reusable Postgres container stays running."
+if [[ "$DEMO_MODE" == --rtp ]]; then
+  echo
+  echo "Comparing synthetic stalled and steady runs. Enter this question in Ask VoxBench."
+  echo "Where did outbound RTP sending stall?"
+  echo "Select Investigate & guide UI. Look for 8.100 s and 360 ms of overlap."
+  echo "Press Ctrl+C to stop the demo and discard the in-memory runs."
+else
+  echo "Postgres: $PG_CONTAINER on 127.0.0.1:$PG_PORT"
+  echo
+  echo "The selected run contains audible stage recordings plus an intentional"
+  echo "RTP sequence gap and arrival stall. Select an Incident to move the common cursor."
+  echo "Press Ctrl+C to stop API/Web; the reusable Postgres container stays running."
+fi
 
 if [[ "$OPEN_BROWSER" == "1" ]] && command -v open >/dev/null; then
   open "$DEMO_URL"

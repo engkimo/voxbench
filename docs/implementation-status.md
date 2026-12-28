@@ -1,8 +1,17 @@
 # VoxBench implementation status
 
-Last audited: 2026-11-29. This inventory replaces dated pending lists as the entry
+Last audited on 2026-12-28. This inventory replaces dated pending lists as the entry
 point for current implementation status. A review branch candidate is not available
 on `main` until its pull request is merged.
+
+## In-memory RTP comparison launcher (2026-12-28)
+
+Based on `b6c7c51`. After development setup, `./scripts/dev-demo --rtp` seeds
+two synthetic runs in memory and opens their comparison. The default command
+still uses the Postgres arrival-stall demo. In a fresh dev-only Python environment
+the opt-in comparison displayed synthetic provenance, focused at 8.100 s and
+reported 360 ms of server-side overlap. The browser acknowledged the command.
+No Docker daemon or provider was used in this comparison.
 
 ## Baseline and status vocabulary
 
@@ -43,6 +52,7 @@ stabilization issue #16 is separate from cascade contract issue #17.
 | Observed-run library integration | Committed | `observability/observer.py`; framework-independent Python/HTTP path, existing applications keep pipeline ownership |
 | Pipecat helper and other-framework adapters | Helper committed; dedicated adapters planned | `engine_harness/pipecat_adapter.py` only wraps pipeline construction; Pipecat is not a required package, other middleware uses application instrumentation today |
 | RTP fixed-header tap and capture-health accounting | Committed | `RtpPacketTapAdapter`, observer and timeline tests; owner must supply actual drop counters |
+| Synthetic outbound RTP comparison | Committed | `./scripts/dev-demo --rtp` runs locally in memory after development setup. The synthetic labels and the control run are explicit. |
 | Caller VAD, local playback, barge-in and queue-discard evidence | Committed | `telephony/audiosocket.py`; local write/disposal is not remote audible playout |
 | Asterisk AudioSocket and Gemini/OpenAI realtime adapters | Committed | `telephony/`, `realtime_providers/`; production timing/auth/TLS remain deployment work |
 | Automatic per-call AMI RTCP collection and matched-condition tags | Committed | `ff65ada` / PR #8; aggregate evidence, one active local test call for safe attribution |

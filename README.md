@@ -23,13 +23,32 @@ https://github.com/user-attachments/assets/4cda0a6e-838c-434c-9309-cbb08ca03b8e
 
 The demo uses a synthetic trace and a local rule-based diagnostic agent. No model API key is required.
 
-To reproduce the video, start the [local stack](#one-command-diagnostic-demo) and seed the stalled run and its steady baseline. If the startup script prints different ports, use those URLs.
+To try the exact comparison in the video, use Python 3.12+, Node.js/npm and curl.
+From the repository root, run the following in one terminal.
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e ".[dev]"
+./scripts/dev-demo --rtp
+```
+
+The launcher starts a local API and Web UI on available ports, then loads the stalled
+run and a steady baseline into memory. Docker and Postgres are optional for this
+demo. Open the printed link if the browser does not open automatically.
+
+Ask **Where did outbound RTP sending stall?** and select **Investigate & guide UI**.
+The shared cursor jumps to **8.100 s**. Expand **Observed evidence** to see the two
+timing series and their **360 ms** of server-side overlap. Press Ctrl+C to stop
+the demo and discard both runs.
+
+Already running the [Postgres demo](#one-command-diagnostic-demo)? In a second
+terminal with the development environment active, use its printed ports to
+seed the same comparison on that stack.
 
 ```bash
 python scripts/seed-rtp-timing-demo.py --api http://127.0.0.1:8001 --web http://127.0.0.1:5173
 ```
-
-Open the printed link, ask **Where did outbound RTP sending stall?**, and select **Investigate & guide UI**. The shared cursor jumps to **8.100 s**. Expand **Observed evidence** to see the two timing series and their **360 ms** of server-side overlap.
 
 VoxBench is a pre-1.0 OSS implementation of AI voice-call observation,
 verification, and a common-time-axis inspector. Architecture contracts are in
