@@ -42,3 +42,9 @@ jobs:
         run: npm --prefix web ci
       - name: Build
         run: npm --prefix web run build
+      - name: Build standalone RTP demo
+        env:
+          VITE_DEMO_TEST_MARKER: do-not-embed-build-env-6872
+        run: npm --prefix web run build:demo
+      - name: Test RTP demo
+        run: node --experimental-strip-types --test web/tests/demo.test.mjs
