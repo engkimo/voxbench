@@ -19,14 +19,15 @@
 
 Ask where outbound RTP stalled. VoxBench opens the relevant time window on the two-run timeline and cites the RTP send interval and event-loop delay behind the answer.
 
+[![Try interactive demo](docs/assets/try-interactive-demo.svg)](https://engkimo.github.io/voxbench/)
+
 https://github.com/user-attachments/assets/4cda0a6e-838c-434c-9309-cbb08ca03b8e
 
 The demo uses a synthetic trace and a local rule-based diagnostic agent. No model API key is required.
 
-**Browser demo.** [Build the standalone HTML file](docs/browser-demo.md) once, then open it
-to compare the same two synthetic calls. Select **Investigate** and then
-**Observed evidence**. Pick a signal to highlight its time range. The viewer
-runs entirely in your browser and includes one preset question.
+**Browser demo.** Select **Investigate** and then **Observed evidence**.
+Pick either signal to highlight its time range. The comparison runs entirely
+in your browser with one preset question. [Build an offline copy](docs/browser-demo.md).
 
 **Full local inspector.** To try the exact comparison in the video, use Python 3.12+, Node.js/npm and curl.
 From the repository root, run the following in one terminal.

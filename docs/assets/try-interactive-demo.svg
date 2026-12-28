@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="244" height="46" viewBox="0 0 244 46" role="img" aria-labelledby="label">
+  <title id="label">Try interactive demo</title>
+  <rect x=".5" y=".5" width="243" height="45" rx="9" fill="#05776e" stroke="#86d6ca" stroke-opacity=".55"/>
+  <path d="M18 16a1.5 1.5 0 0 1 2.3-1.3l11 7a1.5 1.5 0 0 1 0 2.6l-11 7A1.5 1.5 0 0 1 18 30z" fill="#fff"/>
+  <text x="122" y="28.5" font-family="Arial, Helvetica, sans-serif" text-anchor="middle" font-size="16" font-weight="bold" fill="#fff">Try interactive demo</text>
+  <path d="M214 29l12-12m-11 0h11v11" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</svg>

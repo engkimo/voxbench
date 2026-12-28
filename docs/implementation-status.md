@@ -6,8 +6,9 @@ on `main` until its pull request is merged.
 
 ## Standalone browser comparison (2026-12-28)
 
-Based on [PR #29](https://github.com/engkimo/voxbench/pull/29)
-at `b965299`. The [single-file viewer](browser-demo.md) embeds two synthetic
+[PR #30](https://github.com/engkimo/voxbench/pull/30) shipped the
+[browser demo](https://engkimo.github.io/voxbench/). The
+[single-file viewer](browser-demo.md) embeds two synthetic
 traces from the outbound RTP seeder. It shares the inspector's interval and
 overlap rules. It supports one preset question, a shared cursor, inspection
 of both signal windows and an English/Japanese switch. It does not load live
