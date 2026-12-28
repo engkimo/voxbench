@@ -258,6 +258,8 @@ def _plan_deterministic_command(
     message: str,
 ) -> tuple[UiCommandRequest, dict[str, Any], str]:
     command_id = uuid4()
+    if _asks_for_caller_interruption(message):
+        return _plan_caller_interruption(timeline, command_id)
     timing_incidents = [
         incident
         for incident in timeline.lanes.incidents
@@ -401,6 +403,85 @@ def _plan_deterministic_command(
             "summary": "No typed incident or event evidence is available.",
         },
         "No typed incident or event evidence is available. I will open the nearest observed panel.",
+    )
+
+
+def _asks_for_caller_interruption(message: str) -> bool:
+    normalized = " ".join(message.casefold().replace("_", " ").replace("-", " ").split())
+    return any(
+        marker in normalized
+        for marker in (
+            "barge in",
+            "barged in",
+            "bargein",
+            "バージイン",
+            "バージ・イン",
+            "caller interrupt",
+            "user interrupt",
+            "customer interrupt",
+            "interrupted by the caller",
+            "interrupted by the user",
+            "割り込",
+            "割込",
+        )
+    )
+
+
+def _plan_caller_interruption(
+    timeline: TimelineResponse, command_id: UUID
+) -> tuple[UiCommandRequest, dict[str, Any], str]:
+    candidates = [
+        incident
+        for incident in timeline.lanes.incidents
+        if incident.rule_id == "barge_in_sequence"
+        and incident.observed.get("interruption_evidence")
+    ]
+    if not candidates:
+        return (
+            UiCommandRequest(
+                command_id=command_id,
+                type="open_panel",
+                run_id=timeline.run_id,
+                panel="conversation",
+            ),
+            {
+                "classification": "unknown",
+                "evidence_refs": [],
+                "summary": "No qualifying interruption sequence on the run clock.",
+            },
+            "Caller interruption is unknown. The available control and local playback "
+            "events are insufficient to identify a barge-in. I will show the conversation lane.",
+        )
+    incident = min(
+        candidates,
+        key=lambda item: (item.observed["interruption_evidence"]["control_ms"], item.incident_id),
+    )
+    control = incident.observed["interruption_evidence"]
+    frames = incident.observed.get("dropped_frames")
+    duration = incident.observed.get("discarded_audio_ms")
+    details = []
+    if frames is not None and frames >= 0 and float(frames).is_integer():
+        details.append(f"{frames:g} frames")
+    if duration is not None and duration >= 0:
+        details.append(f"{duration:g} ms of queued audio")
+    discarded = f" It discarded {', '.join(details)}." if details else ""
+    return (
+        UiCommandRequest(
+            command_id=command_id,
+            type="select_incident",
+            run_id=timeline.run_id,
+            incident_id=incident.incident_id,
+        ),
+        {
+            **control,
+            "classification": "observed",
+            "incident_id": incident.incident_id,
+            "summary": "Interruption control, local queue clear and handling completion.",
+            "remote_playout_observed": False,
+        },
+        f"The first matching interruption control was {control['control']} at "
+        f"{control['control_ms'] / 1000:.3f} s. The local playback queue was cleared."
+        f"{discarded} What the caller heard is unknown.",
     )
 
 

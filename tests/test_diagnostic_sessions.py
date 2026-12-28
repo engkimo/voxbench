@@ -518,3 +518,168 @@ def test_diagnostic_session_rejects_unknown_scope_and_bad_resume(
         headers={"Last-Event-ID": "-1"},
     )
     assert negative_resume.status_code == 400
+
+
+def _ask(client: TestClient, run_id: str, question: str) -> tuple[dict, str, dict]:
+    reply = client.post(f"/runs/{run_id}/diagnostic-sessions", json={"message": question})
+    assert reply.status_code == 201
+    events = client.get(f"/diagnostic-sessions/{reply.json()['session_id']}/events")
+    by_type = {e["type"]: e["payload"] for e in _sse_payloads(events.text)}
+    command = by_type["ui_command"]["command"]
+    assert command["target"]["run_id"] == run_id
+    return by_type["evidence_found"], by_type["answer_delta"]["text"], command
+
+
+def _interruption_events(t0: datetime, alias: str = "turn-1") -> list[dict]:
+    # Queued frames predate the actual interrupt notification.
+    return [
+        {
+            "event_id": f"{alias}:{index}",
+            "name": name,
+            "ts": (t0 + timedelta(microseconds=offset)).isoformat(),
+            "source": "audiosocket_bridge",
+            "category": category,
+            "correlation_alias": alias,
+            "alignment_uncertainty_ms": 2,
+            "attributes": attrs,
+        }
+        for index, (name, offset, category, attrs) in enumerate(
+            [
+                ("playback_frame_enqueued_before_barge_in", 10743228, "buffer", {}),
+                ("provider_interrupted", 11467979, "provider", {}),
+                (
+                    "playback_queue_cleared",
+                    11468427,
+                    "buffer",
+                    {"dropped_frames": 34, "discarded_audio_ms": 680},
+                ),
+                ("barge_in_completed", 11468448, "conversation", {}),
+            ]
+        )
+    ]
+
+
+def _send_events(client: TestClient, run_id: str, events: list[dict]) -> None:
+    result = client.post("/v1/observations", json={"run_id": run_id, "timeline_events": events})
+    assert result.status_code == 200
+
+
+def test_caller_questions_ignore_unrelated_pcm_and_focus_control_event(tmp_path: Path) -> None:
+    client = TestClient(create_app(artifact_root=tmp_path / "recordings"))
+    run_id, observer, t0 = _new_timing_run(client)
+    for index, value in enumerate((12000, -12000)):
+        pcm = value.to_bytes(2, "little", signed=True) * 40
+        observer.observe_stage_audio(
+            stage="serializer",
+            input_pcm_s16le=pcm,
+            output_pcm_s16le=pcm,
+            sample_rate_hz=8000,
+            ts=t0 + timedelta(milliseconds=index * 5),
+        )
+    observer.flush()
+    for question in (
+        "Did the caller interrupt the assistant in this run?",
+        "この通話で発信者はアシスタントの応答に割り込みましたか？",  # noqa: RUF001
+    ):
+        evidence, answer, command = _ask(client, run_id, question)
+        assert evidence["classification"] == "unknown", answer
+        assert evidence["evidence_refs"] == []
+        assert command["type"] == "open_panel"
+        assert command["target"]["category"] == "conversation"
+        assert command["target"]["incident_id"] is None
+
+    later = _interruption_events(t0 + timedelta(seconds=2), "turn-2")
+    _send_events(client, run_id, later + _interruption_events(t0))
+    for question in (
+        "Where did the caller interrupt the assistant? Show me the evidence.",
+        "発信者がアシスタントの応答に割り込んだ箇所と、その根拠を見せてください。",
+        "Show barge-in evidence.",
+        "バージインを見せて",
+    ):
+        evidence, answer, command = _ask(client, run_id, question)
+        assert evidence["classification"] == "observed", answer
+        assert evidence["evidence_refs"] == ["turn-1:1", "turn-1:2", "turn-1:3"]
+        assert evidence["clock_domain"] == "control_plane_wall"
+        assert evidence["alignment_uncertainty_ms"] == 2
+        assert evidence["remote_playout_observed"] is False
+        assert "11.468 s" in answer and "34 frames" in answer and "680 ms" in answer
+        assert "local" in answer and "unknown" in answer
+        assert command["type"] == "select_incident"
+        assert command["target"]["incident_id"] == "barge-in:turn-1"
+        assert command["target"]["start_ms"] == pytest.approx(10743.228)
+        assert command["target"]["focus_ms"] == pytest.approx(11467.979)
+
+    for question in ("Show the strongest evidence", "Was the network interrupted?"):
+        _, _, command = _ask(client, run_id, question)
+        assert command["target"]["incident_id"].startswith("pcm-discontinuity:")
+
+
+@pytest.mark.parametrize("problem", ["missing", "split", "clock", "reversed", "speech", "repeat"])
+def test_incomplete_or_ambiguous_barge_in_is_unknown(tmp_path: Path, problem: str) -> None:
+    client = TestClient(create_app(artifact_root=tmp_path / "recordings"))
+    run_id, _, t0 = _new_timing_run(client)
+    events = _interruption_events(t0)
+    if problem == "missing":
+        events.pop(2)
+    elif problem == "split":
+        events[2]["correlation_alias"] = "turn-2"
+    elif problem == "clock":
+        events[2]["clock_domain"] = "uncalibrated"
+    elif problem == "reversed":
+        events[2]["ts"] = events[0]["ts"]
+    elif problem == "speech":
+        events[1]["name"] = "provider_input_speech_started"
+    elif problem == "repeat":
+        events.append({**events[1], "event_id": "another-notification"})
+    _send_events(client, run_id, events)
+    evidence, answer, command = _ask(client, run_id, "Was there a barge-in?")
+    assert evidence["classification"] == "unknown"
+    assert "680" not in answer
+    assert command["target"]["panel"] == "conversation"
+
+
+@pytest.mark.parametrize(
+    "control", ["provider_auto_interrupt_confirmed", "provider_interrupt_requested"]
+)
+def test_local_interrupt_controls_preserve_missing_queue_measurements(
+    tmp_path: Path, control: str
+) -> None:
+    client = TestClient(create_app(artifact_root=tmp_path / "recordings"))
+    run_id, _, t0 = _new_timing_run(client)
+    events = _interruption_events(t0)
+    events[1]["name"] = control
+    events[2]["attributes"] = {}
+    _send_events(client, run_id, events)
+    evidence, answer, _ = _ask(client, run_id, "Show barge-in evidence.")
+    assert evidence["classification"] == "observed"
+    assert control in answer
+    assert "0 ms" not in answer and "frames" not in answer
+
+
+@pytest.mark.parametrize(
+    "control", ["provider_auto_interrupt_confirmed", "provider_interrupt_requested"]
+)
+def test_empty_speech_trigger_does_not_hide_later_barge_in(tmp_path: Path, control: str) -> None:
+    client = TestClient(create_app(artifact_root=tmp_path / "recordings"))
+    run_id, _, t0 = _new_timing_run(client)
+    opening = _interruption_events(t0, "opening")
+    opening[0].update(name="provider_input_speech_started", category="conversation")
+    opening[1]["name"] = control
+    opening[2]["attributes"] = {
+        "written_audio_ms_before_control": 0,
+        "discarded_total_audio_ms": 0,
+        "dropped_frames": 0,
+        "discarded_audio_ms": 0,
+    }
+    _send_events(client, run_id, opening)
+    evidence, _, command = _ask(client, run_id, "Did the caller interrupt?")
+    assert evidence["classification"] == "unknown"
+    assert command["target"]["incident_id"] is None
+
+    later = _interruption_events(t0 + timedelta(seconds=2), "reply")
+    later[1]["name"] = control
+    later[2]["attributes"].update(written_audio_ms_before_control=0, discarded_total_audio_ms=680)
+    _send_events(client, run_id, later)
+    evidence, _, command = _ask(client, run_id, "Did the caller interrupt?")
+    assert evidence["classification"] == "observed"
+    assert command["target"]["incident_id"] == "barge-in:reply"

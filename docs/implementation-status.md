@@ -67,6 +67,21 @@ stabilization issue #16 is separate from cascade contract issue #17.
 | Cascade recording maps, inspector, test projects, adapters and runtime | Planned | `cascade-design.md`; v2 audio chunks and execution remain unsupported. Next goal: matched direct/Pipecat fake Cascade projects for tuning and evaluation |
 | Raw PCAP import, log/source snapshot connectors, second engine, scale profile | Planned | Designs/roadmap; not established by the RTP tap or second realtime provider |
 
+## Caller interruption guidance (2026-12-28)
+
+On top of `b6c7c51`, explicit Japanese and English caller interruption requests
+select the first unambiguous control, queue clear and completion for one alias
+and source on the run clock. The inspector targets the control event inside the
+incident. With missing or inconsistent evidence it clears the selection and
+opens the conversation lane with an unknown result. A provider interrupt
+request is evidence of a request. Speech-triggered controls with explicitly
+zero written and discarded audio are skipped. Remote playout remains unobserved.
+
+Synthetic regression tests and browser checks reproduced the PCM distraction,
+then verified three citations, cursor 11.468 s, 34 locally discarded frames
+(680 ms) and browser acknowledgement. Live calls have not been repeated with
+this change.
+
 ## Ask VoxBench on main
 
 Verified endpoints:
@@ -81,7 +96,8 @@ POST /diagnostic-sessions/{session_id}/ui-command-results
 
 The local planner recognizes outbound RTP timing and audio-dropout requests.
 It cites both timing series for an overlap on the same clock and sends a scoped
-command to zoom and position the shared cursor. Other requests use the
+command to zoom and position the shared cursor. Caller interruption requests
+use the event sequence described above. Other requests use the
 incident/event fallback. The stream replays already-created events and accepts
 ordinal resume parameters. Sessions and command acknowledgements live in
 process memory. Durable jobs, automatic Web reconnection, model orchestration

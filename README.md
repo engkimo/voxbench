@@ -717,6 +717,15 @@ selected run, sends the command over server-sent events, and records the
 browser's acknowledgement. Sessions and acknowledgements live in process memory
 and last until the Control Plane restarts.
 
+For a run with AudioSocket interruption events, ask **Where did the caller
+interrupt the assistant?** or **発信者が割り込んだ箇所を見せてください。** The inspector
+selects the first complete sequence and focuses on the provider control event.
+Older buffered frames can appear earlier in the same incident. The answer cites
+the control, local queue clear and completion. If those observations cannot be
+linked on the run clock, the answer is `unknown` and the conversation lane opens.
+Discarded audio duration describes the local queue. Hearing at the far end
+requires independent evidence.
+
 Run selections are deep-linkable without browser storage:
 
 ```text

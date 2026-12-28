@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from voxbench.control_plane.run_api import TimelineResponse
 
 UiCommandType = Literal["select_incident", "focus_evidence", "set_time_window", "open_panel"]
-UiPanel = Literal["transport", "recordings", "stages"]
+UiPanel = Literal["transport", "conversation", "recordings", "stages"]
 UiTimelineCategory = Literal[
     "conversation",
     "signaling",
@@ -107,13 +107,14 @@ def resolve_ui_command(
         target = UiCommandTarget(
             run_id=timeline.run_id,
             panel=command.panel,
-            category="transport" if command.panel == "transport" else None,
+            category=command.panel if command.panel in {"transport", "conversation"} else None,
         )
     else:
         target = _resolve_evidence(timeline, command.incident_id or command.evidence_ref or "")
         if command.type == "select_incident" and target.incident_id is None:
             raise UiCommandResolutionError("incident is outside the command run")
-        target.focus_ms = target.start_ms
+        if target.focus_ms is None:
+            target.focus_ms = target.start_ms
         if command.type == "set_time_window":
             target.start_ms = max(0.0, target.start_ms - command.padding_ms)
             target.end_ms = min(_timeline_duration_ms(timeline), target.end_ms + command.padding_ms)
@@ -126,11 +127,17 @@ def _resolve_evidence(timeline: TimelineResponse, evidence_ref: str) -> UiComman
     run_id = timeline.run_id
     for item in timeline.lanes.incidents:
         if item.incident_id == evidence_ref:
+            interruption = (
+                item.observed.get("interruption_evidence")
+                if item.rule_id == "barge_in_sequence"
+                else None
+            )
             return UiCommandTarget(
                 run_id=run_id,
                 incident_id=item.incident_id,
                 evidence_ref=evidence_ref,
                 category=item.category,
+                focus_ms=interruption["control_ms"] if interruption else None,
                 start_ms=item.start_ms,
                 end_ms=item.end_ms,
                 stage=item.stage,

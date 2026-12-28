@@ -1206,6 +1206,7 @@ function LinkedCallInspector({
     timeline.lanes.incidents.find(
       (incident) => incident.incident_id === selectedIncidentId,
     ) ?? null
+  const preciseCursor = agentWindow !== null || selectedIncident?.rule_id === 'barge_in_sequence'
   const selectedEvidenceEvents = selectedIncident
     ? timeline.lanes.events.filter((event) =>
         selectedIncident.evidence_refs.includes(event.event_id),
@@ -1242,11 +1243,13 @@ function LinkedCallInspector({
         setSelectedIncidentId(incident.incident_id)
         moveCursor(focus_ms)
       } else if (command.type === 'select_incident' && incident) {
-        selectIncident(incident)
+        selectIncident(incident, target.focus_ms ?? incident.start_ms)
       } else if (command.type === 'focus_evidence' && target.start_ms !== null) {
         moveCursor(target.start_ms)
       } else if (command.type !== 'open_panel' || !target.category) {
         return { command_id: command.command_id, outcome: 'rejected', detail: 'The target evidence is unavailable.' }
+      } else if (target.category === 'conversation') {
+        setSelectedIncidentId(null)
       }
       if (command.type !== 'set_time_window') setAgentWindow(null)
       setFocusedCategory(target.category)
@@ -1281,9 +1284,9 @@ function LinkedCallInspector({
     moveCursor(startMs + ratio * spanMs)
   }
 
-  function selectIncident(incident: TimelineIncident) {
+  function selectIncident(incident: TimelineIncident, focusMs = incident.start_ms) {
     setSelectedIncidentId(incident.incident_id)
-    moveCursor(incident.start_ms)
+    moveCursor(focusMs)
   }
 
   return (
@@ -1293,7 +1296,7 @@ function LinkedCallInspector({
         <h2>Call inspector</h2>
         <ProvenanceBadge environment={timeline.environment} />
         <span className="inspectorCursorReadout">
-          Cursor {agentWindow ? `${(cursorMs / 1000).toFixed(3)}s` : formatTimelineTime(cursorMs)}
+          Cursor {preciseCursor ? `${(cursorMs / 1000).toFixed(3)}s` : formatTimelineTime(cursorMs)}
         </span>
       </div>
       <p className="panelLead">
@@ -1466,7 +1469,7 @@ function LinkedCallInspector({
             max={endMs}
             min={startMs}
             onChange={(event) => moveCursor(Number(event.target.value))}
-            step={agentWindow ? "any" : 10}
+            step={preciseCursor ? "any" : 10}
             type="range"
             value={cursorMs}
           />
